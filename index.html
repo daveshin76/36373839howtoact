@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>문제 풀이 행동 강령 — 삽입 · 순서</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap');
+
+:root{
+  --bg:#f0ede8; --card:#fff; --ink:#111; --muted:#666; --rule:#d8d4cc;
+  --navy:#1b2d4f; --gold:#c08b2a; --gold-lt:#fdf6e8;
+  --red:#b91c1c; --green:#15803d; --blue:#1d4e89;
+  --insert:#7b2d8b; --order:#c05621;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--ink);font-size:15px;line-height:1.7;word-break:keep-all}
+
+/* ── HEADER ── */
+header{background:var(--navy);color:#fff;padding:22px 32px;border-bottom:3px solid var(--gold)}
+.hdr-inner{max-width:900px;margin:0 auto;display:flex;align-items:center;gap:16px}
+.hdr-icon{font-size:2em;line-height:1}
+.hdr-title{font-family:'Noto Serif KR',serif;font-size:1.2em;font-weight:700}
+.hdr-sub{font-size:.72em;color:rgba(255,255,255,.5);margin-top:3px}
+
+/* ── TAB BAR ── */
+.tabbar{background:#fff;border-bottom:2px solid var(--rule);position:sticky;top:0;z-index:100}
+.tabbar-inner{max-width:900px;margin:0 auto;display:flex}
+.tab{flex:1;padding:14px 8px;text-align:center;cursor:pointer;font-size:.85em;font-weight:700;
+  color:var(--muted);border-bottom:3px solid transparent;transition:all .2s;
+  font-family:'Noto Sans KR',sans-serif;word-break:keep-all;line-height:1.4}
+.tab:hover{color:var(--navy)}
+.tab.active-insert{color:var(--insert);border-bottom-color:var(--insert)}
+.tab.active-order {color:var(--order); border-bottom-color:var(--order)}
+
+/* ── PANEL ── */
+.panel{display:none;max-width:900px;margin:0 auto;padding:36px 20px 80px}
+.panel.active{display:block}
+
+/* ── SECTION HEADER ── */
+.section-intro{background:var(--card);border-radius:12px;padding:24px 28px;
+  margin-bottom:28px;border-left:5px solid var(--insert);box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.panel-order .section-intro{border-left-color:var(--order)}
+.section-intro h2{font-family:'Noto Serif KR',serif;font-size:1.15em;font-weight:700;margin-bottom:8px}
+.section-intro p{font-size:.9em;color:var(--muted);line-height:1.75}
+
+/* ── STEP CARDS ── */
+.steps{display:flex;flex-direction:column;gap:16px}
+.step-card{background:var(--card);border-radius:12px;overflow:hidden;
+  box-shadow:0 2px 10px rgba(0,0,0,.06);border:1px solid var(--rule)}
+.step-head{display:flex;align-items:flex-start;gap:14px;padding:16px 20px;
+  cursor:pointer;user-select:none;transition:background .15s}
+.step-num{margin-top:2px}
+.step-head:hover{background:#f9f8f6}
+.step-num{width:40px;height:40px;border-radius:50%;
+  background:var(--insert);color:#fff;
+  font-family:'Noto Serif KR',serif;font-size:1em;font-weight:700;
+  display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.panel-order .step-num{background:var(--order)}
+.step-title-wrap{flex:1;min-width:0}
+.step-title{font-weight:700;font-size:.95em;color:var(--ink);line-height:1.4;word-break:keep-all}
+.step-subtitle{font-size:.75em;color:var(--muted);margin-top:3px;line-height:1.4;word-break:keep-all}
+.step-arr{color:var(--muted);font-size:.9em;transition:transform .25s;flex-shrink:0}
+.step-head.open .step-arr{transform:rotate(180deg)}
+
+.step-body{max-height:0;overflow:hidden;transition:max-height .4s cubic-bezier(.4,0,.2,1)}
+.step-body.open{max-height:2000px}
+.step-inner{padding:0 20px 20px}
+.step-inner hr{border:none;border-top:1px solid var(--rule);margin:14px 0}
+
+/* ── CONTENT ELEMENTS ── */
+.check-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.check-list li{padding-left:24px;position:relative;font-size:.9em;line-height:1.75}
+.check-list li::before{content:'✓';color:var(--green);font-weight:700;position:absolute;left:0;top:0}
+.warn-list li::before{content:'⚠';color:var(--gold)}
+.x-list li::before{content:'✗';color:var(--red)}
+
+.example-box{background:#f4f7fb;border:1px solid #c5d5ee;border-left:3px solid var(--blue);
+  border-radius:0 6px 6px 0;padding:12px 16px;margin:12px 0;font-size:.88em;line-height:1.8}
+.example-box .ex-label{font-size:.7em;font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;color:var(--blue);margin-bottom:5px}
+
+.gold-box{background:var(--gold-lt);border:1px solid #ddb96a;border-radius:6px;
+  padding:12px 16px;margin:12px 0;font-size:.88em;line-height:1.8}
+.gold-box .g-label{font-size:.7em;font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;color:var(--gold);margin-bottom:5px}
+
+.tip-box{background:#f0fdf4;border:1px solid #86efac;border-radius:6px;
+  padding:12px 16px;margin:12px 0;font-size:.88em;line-height:1.8;color:#14532d}
+.tip-box .t-label{font-size:.7em;font-weight:700;letter-spacing:1px;
+  text-transform:uppercase;color:var(--green);margin-bottom:5px}
+
+.danger-box{background:#fff1f2;border:1px solid #fca5a5;border-radius:6px;
+  padding:12px 16px;margin:12px 0;font-size:.88em;line-height:1.8;color:#7f1d1d}
+
+/* keyword badges */
+.kw{display:inline-block;background:var(--insert);color:#fff;
+  font-size:.75em;font-weight:700;padding:2px 8px;border-radius:12px;margin:1px 2px;vertical-align:middle}
+.panel-order .kw, .kw.order{background:var(--order)}
+.kw.meta{background:#b91c1c}
+.kw.ref{background:var(--blue)}
+.kw.lex{background:var(--green)}
+.kw.neutral{background:#555}
+
+/* connector table */
+.conn-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:.84em}
+.conn-table th,.conn-table td{border:1px solid var(--rule);padding:8px 10px;text-align:left;vertical-align:top;line-height:1.6;word-break:keep-all}
+.conn-table th{background:#eef2f9;font-weight:700;font-size:.8em;font-family:'Noto Sans KR',sans-serif}
+.conn-table td:first-child{font-weight:700;white-space:nowrap;text-align:center}
+
+/* flow arrows */
+.flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0;font-size:.85em;font-weight:700;line-height:1.5}
+.flow-node{background:var(--navy);color:#fff;padding:6px 14px;border-radius:20px}
+.flow-arrow{color:var(--gold);font-size:1.1em}
+
+/* summary strip at bottom of each step */
+.step-summary{background:#f9f8f6;border-top:1px solid var(--rule);
+  padding:12px 20px;font-size:.82em;color:var(--muted);word-break:keep-all;line-height:1.5}
+.step-summary strong{color:var(--ink)}
+
+@media(max-width:560px){
+  header{padding:16px 18px}
+  .panel{padding:24px 12px 60px}
+  .step-inner{padding:0 14px 16px}
+  .flow{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-inner">
+    <div class="hdr-icon">📋</div>
+    <div>
+      <div class="hdr-title">문제 풀이 행동 강령</div>
+      <div class="hdr-sub">고1 영어 · 문장 삽입 &amp; 글의 순서 · 수능형 정석 풀이법</div>
+    </div>
+  </div>
+</header>
+
+<div class="tabbar">
+  <div class="tabbar-inner">
+    <div class="tab active-insert" id="tab-insert" onclick="switchTab('insert')">
+      📌 문장 삽입 — 행동 강령
+    </div>
+    <div class="tab" id="tab-order" onclick="switchTab('order')">
+      🔀 글의 순서 — 행동 강령
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     PANEL 1 : 문장 삽입
+═══════════════════════════════════════════════════ -->
+<div class="panel active" id="panel-insert">
+
+  <div class="section-intro">
+    <h2>문장 삽입 — 풀이 행동 강령</h2>
+    <p>주어진 문장을 ①~⑤ 중 어디에 넣어야 글의 흐름이 자연스러운지 찾는 유형입니다.<br>
+    아래 4단계를 순서대로 실행하면 오답을 체계적으로 소거할 수 있습니다.</p>
+  </div>
+
+  <div class="steps">
+
+    <!-- STEP 1 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num">1</div>
+        <div class="step-title-wrap">
+          <div class="step-title">주어진 문장을 먼저 해부하라</div>
+          <div class="step-subtitle">삽입 문장 단독 분석 — 본문을 읽기 전에 실행</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">주어진 문장 안에 이미 <b>앞 문장을 요구하는 단서</b>와 <b>뒤 문장을 예고하는 단서</b>가 모두 들어 있습니다. 본문 읽기 전에 이 단서를 추출하세요.</p>
+
+          <table class="conn-table">
+            <thead><tr><th>단서 유형</th><th>대표 표현</th><th>의미</th></tr></thead>
+            <tbody>
+              <tr><td><span class="kw meta">역접·대조</span></td><td>however / but / on the other hand / yet / nevertheless / in contrast</td><td>앞 문장에 <b>반대 내용</b>이 있어야 함</td></tr>
+              <tr><td><span class="kw ref">지시·대명사</span></td><td>this / that / these / they / it / such</td><td>앞에 <b>명확한 지시 대상</b>이 있어야 함</td></tr>
+              <tr><td><span class="kw meta">인과·결과</span></td><td>therefore / thus / as a result / consequently / so</td><td>앞에 <b>원인</b>이 있어야 함</td></tr>
+              <tr><td><span class="kw meta">부연·예시</span></td><td>for example / for instance / in fact / specifically</td><td>앞에 <b>상위 주장·개념</b>이 있어야 함</td></tr>
+              <tr><td><span class="kw meta">추가</span></td><td>also / in addition / furthermore / moreover / besides</td><td>앞에 <b>같은 방향의 내용</b>이 있어야 함</td></tr>
+              <tr><td><span class="kw lex">어휘 예고</span></td><td>삽입 문장 끝에 나오는 명사·동사</td><td>뒤 문장이 이 단어를 <b>이어받아야</b> 함</td></tr>
+            </tbody>
+          </table>
+
+          <div class="example-box">
+            <div class="ex-label">실전 예시</div>
+            <b>주어진 문장:</b> <i>"Bad carbohydrates, <u>on the other hand</u>, are simple sugars."</i><br>
+            → <span class="kw meta">on the other hand</span> : 앞에는 <b>Good carbohydrates</b> 관련 내용이 와야 한다.<br>
+            → <span class="kw lex">simple sugars</span> : 뒤에는 단당류의 특성 설명이 이어져야 한다.
+          </div>
+
+          <ul class="check-list">
+            <li>접속어/담화표지가 있으면 <b>반드시 동그라미</b> 쳐라</li>
+            <li>대명사(it/they/this)가 있으면 <b>가리키는 명사가 앞에 있어야</b> 한다</li>
+            <li>삽입 문장 마지막 단어/개념을 기억해 둬라 — 뒤 문장의 출발점이다</li>
+          </ul>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>30초</strong> — 본문 읽기 전 완료</div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num">2</div>
+        <div class="step-title-wrap">
+          <div class="step-title">본문 전체를 빠르게 읽으며 흐름을 파악하라</div>
+          <div class="step-subtitle">주제·흐름 파악 — 선택지 번호는 아직 신경 쓰지 말 것</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">본문을 처음부터 끝까지 읽으며 <b>각 문장이 무슨 역할</b>을 하는지 파악합니다. 이 단계에서는 삽입 위치를 고르지 않습니다.</p>
+
+          <ul class="check-list">
+            <li>첫 문장 = 단락 <b>주제문</b>인 경우가 많다 — 글 전체 방향 결정</li>
+            <li>각 (①~⑤) 앞뒤 문장 사이에 <b>논리적 점프</b>가 있는 구간을 표시하라</li>
+            <li>대명사(they/it/this)가 등장하면 <b>지시 대상</b>을 즉시 확인하라</li>
+            <li>흐름이 갑자기 바뀌는 구간 = 삽입 위치 후보</li>
+          </ul>
+
+          <div class="gold-box">
+            <div class="g-label">흐름 단절 시그널</div>
+            • 주어가 갑자기 바뀜 (단수→복수, 또는 전혀 새로운 주어)<br>
+            • 시제·방향이 바뀜 (긍정→부정, 과거→현재)<br>
+            • 뒤 문장의 대명사가 앞 문장에 지시 대상이 없음<br>
+            • 접속어 없이 갑자기 상반된 내용이 등장
+          </div>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>60초</strong></div>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num">3</div>
+        <div class="step-title-wrap">
+          <div class="step-title">삽입 위치를 후보로 좁히고 넣어보라</div>
+          <div class="step-subtitle">핀 포인팅 — Step 1 단서와 Step 2 흐름 단절 구간 교차</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <div class="flow">
+            <div class="flow-node">Step 1 단서</div>
+            <div class="flow-arrow">×</div>
+            <div class="flow-node">Step 2 흐름 단절 구간</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node">후보 1~2개</div>
+          </div>
+
+          <ul class="check-list" style="margin-top:14px">
+            <li>후보 위치 <b>바로 앞 문장</b>이 삽입 문장의 접속어·대명사와 맞는가?</li>
+            <li>삽입 후 <b>바로 뒷 문장</b>이 삽입 문장의 끝 단어를 자연스럽게 이어받는가?</li>
+            <li>두 후보가 남으면 <b>접속어·대명사 우선</b>, 어휘연쇄 보조 기준으로 결정</li>
+          </ul>
+
+          <div class="example-box">
+            <div class="ex-label">판단 체크포인트</div>
+            삽입 문장의 <span class="kw meta">on the other hand</span> → 앞 문장에 "good/complex carbohydrates"가 있는 위치 = ④<br>
+            ④ 뒷 문장 시작: "Because their structure is not complex…" → <span class="kw lex">simple</span>·<span class="kw ref">their</span>이 삽입 문장 주어와 연결 ✓
+          </div>
+
+          <div class="danger-box">
+            ⚠ <b>흔한 오류:</b> 접속어만 보고 고르면 함정에 걸립니다.<br>
+            접속어 + 대명사 지시 대상 + 어휘연쇄 <b>세 가지를 동시에</b> 확인하세요.
+          </div>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>60초</strong></div>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num">4</div>
+        <div class="step-title-wrap">
+          <div class="step-title">선택한 위치를 최종 검증하라</div>
+          <div class="step-subtitle">3-Point 검증 — 오답 소거 완성</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">선택한 위치에 실제로 삽입한 뒤, 아래 세 가지를 빠르게 확인합니다.</p>
+
+          <table class="conn-table">
+            <thead><tr><th>#</th><th>검증 항목</th><th>통과 기준</th></tr></thead>
+            <tbody>
+              <tr><td>①</td><td><b>앞 문장 → 삽입 문장</b> 연결</td><td>접속어/대명사가 앞 내용을 자연스럽게 받는가</td></tr>
+              <tr><td>②</td><td><b>삽입 문장 → 뒷 문장</b> 연결</td><td>삽입 문장 끝 키워드를 뒷 문장이 이어받는가</td></tr>
+              <tr><td>③</td><td><b>삽입 없이 앞뒤 연결</b></td><td>삽입 문장을 빼면 앞뒤 문장이 어색해야 함 (삽입이 필수임을 확인)</td></tr>
+            </tbody>
+          </table>
+
+          <div class="tip-box">
+            <div class="t-label">고득점 팁</div>
+            검증 ③이 핵심입니다. "삽입 문장이 없어도 괜찮은가?"라고 물었을 때 <b>없으면 이상하다</b>는 느낌이 들면 정답입니다.<br>
+            없어도 괜찮으면 그 위치는 오답입니다.
+          </div>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>30초</strong> — 총 목표 <strong>3분</strong></div>
+      </div>
+    </div>
+
+  </div><!-- /steps -->
+
+  <!-- 총정리 -->
+  <div style="background:var(--navy);color:#fff;border-radius:12px;padding:22px 26px;margin-top:28px">
+    <div style="font-family:'Noto Serif KR',serif;font-size:1em;font-weight:700;color:var(--gold);margin-bottom:12px">📌 문장 삽입 — 4단계 요약</div>
+    <div class="flow" style="color:#fff">
+      <div class="flow-node" style="background:#7b2d8b">① 삽입 문장 해부</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:#7b2d8b">② 본문 흐름 파악</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:#7b2d8b">③ 후보 위치 선정</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:#7b2d8b">④ 3-Point 검증</div>
+    </div>
+    <p style="font-size:.82em;color:rgba(255,255,255,.6);margin-top:14px">
+      접속어(메타담화) → 대명사(지시표지) → 어휘연쇄 순으로 우선순위를 두어 판단하세요.
+    </p>
+  </div>
+
+</div><!-- /panel-insert -->
+
+
+<!-- ═══════════════════════════════════════════════════
+     PANEL 2 : 글의 순서
+═══════════════════════════════════════════════════ -->
+<div class="panel panel-order" id="panel-order">
+
+  <div class="section-intro">
+    <h2>글의 순서 — 풀이 행동 강령</h2>
+    <p>주어진 글 뒤에 (A)(B)(C)를 올바른 순서로 배열하는 유형입니다.<br>
+    각 블록의 <b>첫 문장</b>과 <b>마지막 문장</b>이 앞뒤를 연결하는 바통 역할을 합니다.</p>
+  </div>
+
+  <div class="steps">
+
+    <!-- STEP 1 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num" style="background:var(--order)">1</div>
+        <div class="step-title-wrap">
+          <div class="step-title">주어진 글의 마지막 문장을 분석하라</div>
+          <div class="step-subtitle">출발점 파악 — 첫 번째 블록의 단서가 여기 있다</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">주어진 글의 <b>마지막 문장</b>이 어떤 내용으로 끝나는지 확인합니다. 이 문장이 던진 키워드·화제를 (A)(B)(C) 중 누가 받는지를 찾으면 첫 번째 블록이 결정됩니다.</p>
+
+          <ul class="check-list">
+            <li>주어진 글 마지막 문장의 <b>핵심 명사·동사</b>에 밑줄을 쳐라</li>
+            <li>(A)(B)(C) 각 블록의 <b>첫 문장만</b> 읽고, 그 키워드를 이어받는 블록을 찾아라</li>
+            <li>이어받는 표현: 대명사(it/they/this) / 동의어 / 같은 개념의 반복</li>
+          </ul>
+
+          <div class="example-box">
+            <div class="ex-label">실전 예시</div>
+            주어진 글 마지막: <i>"…they could <b>settle down</b> near their farms."</i><br>
+            → 정착 후 일어난 일을 첫 문장에서 받는 블록은?<br>
+            (C) 첫 문장: <i>"<b>As a result</b>, towns and villages grew larger."</i><br>
+            → <span class="kw meta">As a result</span> = 정착의 결과 ✓ → <b>(C)가 첫 번째</b>
+          </div>
+
+          <div class="gold-box">
+            <div class="g-label">첫 블록 결정 우선순위</div>
+            1순위: <span class="kw meta">인과 접속어</span> (As a result / Therefore / So / Thus)<br>
+            2순위: <span class="kw ref">대명사</span>가 주어진 글의 명사를 받음<br>
+            3순위: <span class="kw lex">어휘 반복</span> (같은 단어 또는 동의어로 시작)
+          </div>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>30초</strong></div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num" style="background:var(--order)">2</div>
+        <div class="step-title-wrap">
+          <div class="step-title">각 블록의 첫·끝 문장으로 바통 연결을 파악하라</div>
+          <div class="step-subtitle">블록 간 연결 분석 — 내부 읽기 전 외부만 체크</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">블록 전체를 읽지 않아도 됩니다. <b>각 블록의 첫 문장과 마지막 문장</b>만 읽으면 앞뒤 연결 구조를 파악할 수 있습니다.</p>
+
+          <table class="conn-table">
+            <thead><tr><th>블록</th><th>첫 문장 (유입 단서)</th><th>마지막 문장 (방출 단서)</th></tr></thead>
+            <tbody>
+              <tr><td>각 블록</td><td>앞 블록의 끝을 <b>받는</b> 접속어·대명사·키워드</td><td>다음 블록의 시작을 <b>예고</b>하는 키워드</td></tr>
+            </tbody>
+          </table>
+
+          <div class="flow" style="margin-top:12px">
+            <div class="flow-node" style="background:var(--order)">블록 X 끝</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node" style="background:var(--order)">블록 Y 첫</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node" style="background:var(--order)">블록 Y 끝</div>
+            <div class="flow-arrow">→</div>
+            <div class="flow-node" style="background:var(--order)">블록 Z 첫</div>
+          </div>
+
+          <ul class="check-list" style="margin-top:14px">
+            <li>블록 첫 문장에 <b>However / But / On the other hand</b> → 앞 블록은 반대 내용</li>
+            <li>블록 첫 문장에 <b>For example / For instance</b> → 앞 블록에 상위 주장 존재</li>
+            <li>블록 첫 문장이 <b>대명사로 시작</b> (They / It / This) → 앞 블록에 명확한 지시 대상</li>
+            <li>블록 끝 문장에 <b>미해결 의문·비교급·A but B 구조</b> → 다음 블록에서 해소</li>
+          </ul>
+
+          <div class="danger-box">
+            ⚠ <b>함정 패턴:</b> (B)의 첫 문장이 <span class="kw neutral">However</span>로 시작해도,
+            (A)가 아닌 (C) 뒤에 와야 할 수 있습니다.<br>
+            접속어만 보지 말고 <b>내용적 대비 관계</b>를 반드시 확인하세요.
+          </div>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>60초</strong></div>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num" style="background:var(--order)">3</div>
+        <div class="step-title-wrap">
+          <div class="step-title">첫 블록부터 체인을 연결하여 순서를 결정하라</div>
+          <div class="step-subtitle">체인 연결 — Step 1·2 결과를 합산</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">Step 1에서 결정한 첫 블록을 기준으로, Step 2의 바통 연결을 따라 두 번째·세 번째 블록을 결정합니다.</p>
+
+          <div class="example-box">
+            <div class="ex-label">체인 연결 예시</div>
+            주어진 글 끝: <i>settle down near farms</i><br>
+            → (C) 첫: <i>As a result, towns grew</i> ✓ <b>첫 블록 = C</b><br>
+            → (C) 끝: <i>divide up the work</i><br>
+            → (A) 첫: <i>some grew crops, others built houses</i> (= divide up 구체화) ✓ <b>두 번째 = A</b><br>
+            → (A) 끝: <i>work together to do a task faster</i><br>
+            → (B) 첫: <i>For example, toolmakers could share the work</i> (= faster 예시) ✓ <b>세 번째 = B</b><br>
+            <b>정답: C-A-B = ④</b>
+          </div>
+
+          <ul class="check-list">
+            <li>중간 블록 결정이 어려우면 <b>남은 두 블록의 첫 문장을 비교</b>하라</li>
+            <li>두 후보 중 앞 블록 끝 키워드를 <b>더 직접적으로 받는</b> 블록이 다음 순서</li>
+            <li>순서가 결정되면 선택지 ①~⑤ 중 해당 배열을 확인하라</li>
+          </ul>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>60초</strong></div>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="step-card">
+      <div class="step-head" onclick="toggleStep(this)">
+        <div class="step-num" style="background:var(--order)">4</div>
+        <div class="step-title-wrap">
+          <div class="step-title">결정한 순서를 전체 흐름으로 검증하라</div>
+          <div class="step-subtitle">최종 검증 — 전체 읽기 + 오답 소거 확인</div>
+        </div>
+        <div class="step-arr">▾</div>
+      </div>
+      <div class="step-body">
+        <div class="step-inner">
+          <p style="font-size:.9em;margin-bottom:12px">결정한 순서대로 블록을 이어서 <b>한 번 전체를 읽어봅니다</b>. 어색한 구간이 없으면 정답입니다.</p>
+
+          <table class="conn-table">
+            <thead><tr><th>#</th><th>검증 항목</th><th>OK 기준</th></tr></thead>
+            <tbody>
+              <tr><td>①</td><td>주어진 글 → 첫 블록 연결</td><td>자연스럽게 이어지는가</td></tr>
+              <tr><td>②</td><td>첫 블록 → 두 번째 블록 연결</td><td>대명사·접속어가 맞는가</td></tr>
+              <tr><td>③</td><td>두 번째 → 세 번째 블록 연결</td><td>내용이 논리적으로 마무리되는가</td></tr>
+            </tbody>
+          </table>
+
+          <div class="tip-box">
+            <div class="t-label">시간 절약 팁</div>
+            오답 소거는 <b>첫 블록 결정만으로 40%</b>가 소거됩니다.<br>
+            선택지 5개 중 첫 블록이 (C)라면 → ①②③은 즉시 소거, ④⑤만 남습니다.<br>
+            두 번째 블록까지 결정하면 나머지 하나도 자동으로 확정됩니다.
+          </div>
+        </div>
+        <div class="step-summary">⏱ 목표 시간 <strong>30초</strong> — 총 목표 <strong>3분</strong></div>
+      </div>
+    </div>
+
+  </div><!-- /steps -->
+
+  <!-- 총정리 -->
+  <div style="background:var(--navy);color:#fff;border-radius:12px;padding:22px 26px;margin-top:28px">
+    <div style="font-family:'Noto Serif KR',serif;font-size:1em;font-weight:700;color:var(--gold);margin-bottom:12px">🔀 글의 순서 — 4단계 요약</div>
+    <div class="flow" style="color:#fff">
+      <div class="flow-node" style="background:var(--order)">① 주어진 글 끝 분석</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:var(--order)">② 블록 첫·끝 바통 파악</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:var(--order)">③ 체인 연결</div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node" style="background:var(--order)">④ 전체 검증</div>
+    </div>
+    <p style="font-size:.82em;color:rgba(255,255,255,.6);margin-top:14px">
+      블록 전체를 읽지 말고 <b>첫 문장 + 마지막 문장</b>만 분석하면 시간이 절반으로 줄어듭니다.
+    </p>
+  </div>
+
+</div><!-- /panel-order -->
+
+<script>
+function switchTab(type) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active-insert','active-order'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-'+type).classList.add('active-'+type);
+  document.getElementById('panel-'+type).classList.add('active');
+}
+
+function toggleStep(head) {
+  const body = head.nextElementSibling;
+  const isOpen = body.classList.toggle('open');
+  head.classList.toggle('open', isOpen);
+}
+
+// Open first step of each panel by default
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.step-head').forEach((head, i) => {
+    if (i === 0) { // open first step of insert panel
+      head.classList.add('open');
+      head.nextElementSibling.classList.add('open');
+    }
+  });
+});
+</script>
+</body>
+</html>
